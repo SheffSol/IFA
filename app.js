@@ -154,7 +154,8 @@ function release(e){
 }
 window.addEventListener('pointerup',release);
 window.addEventListener('pointercancel',release);
-hero.addEventListener('lostpointercapture',release);
+// On touch screens the pressed element holds the pointer first; when the carousel takes it over, that element reports a lost capture. Only the carousel's own loss ends the drag.
+hero.addEventListener('lostpointercapture',e=>{if(e.target===hero)release(e)});
 hero.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopPropagation()}},true);
 let wheel=0,lastWheel=0;
 hero.addEventListener('wheel',e=>{
