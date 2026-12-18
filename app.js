@@ -9,6 +9,8 @@ if (/^(0[1-9]|10)$/.test(previewLogo)) {
   $('link[rel=icon]').href='logos/sea-'+previewLogo+'-mark.svg';
 }
 let lang = 'ru';
+let savedLang;
+try{savedLang=localStorage.getItem('sea-lang')}catch{}
 const tr = (ru, en) => lang === 'ru' ? ru : en;
 const text = (selector, value) => { $(selector).textContent = value; };
 const node = (tag, value) => {
@@ -17,9 +19,12 @@ const node = (tag, value) => {
   return el;
 };
 const translations = all('[data-en]').map(el => [el, el.textContent]);
-const hero = $('.hero');
-const scenes = all('.scene');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// Карусель есть только на главной странице.
+const {finishMotion,showSlide,schedule} = (()=>{
+const hero = $('.hero');
+if(!hero)return {finishMotion(){},showSlide(){},schedule(){}};
+const scenes = all('.scene');
 const indicators = all('.seek');
 const photos = all('.panorama');
 const captions = all('.heroText');
@@ -162,10 +167,13 @@ hero.addEventListener('wheel',e=>{
   wheel+=e.deltaX;
   if(Math.abs(wheel)>52){shiftSlide(Math.sign(wheel));wheel=null}
 },{passive:false});
+return {finishMotion,showSlide,schedule};
+})();
 const nav = $('#nav');
 const burger = $('.burger');
-const mobileNav = matchMedia('(max-width:1160px)');
-const sectionLinks = all('#nav a').map(link=>({link,section:$(link.hash)}));
+const mobileNav = matchMedia('(max-width:1320px)');
+// Подсвечиваются только ссылки на разделы текущей страницы.
+const sectionLinks = all('#nav a').filter(link=>link.getAttribute('href').startsWith('#')).map(link=>({link,section:$(link.hash)})).filter(item=>item.section);
 const masthead = $('header');
 let trackedSection, trackingFrame;
 function trackSection(){
@@ -177,6 +185,7 @@ function trackSection(){
     if(section.getBoundingClientRect().top<=line || atEnd)current=link;
   }
   if(trackedSection===current)return;
+  if(!sectionLinks.length)return;
   trackedSection?.removeAttribute('aria-current');
   current?.setAttribute('aria-current','location');
   trackedSection=current;
@@ -227,15 +236,16 @@ const rates = {USD:1,THB:34,KZT:510,RUB:90,EUR:.92,GBP:.79,CNY:7.2,UZS:12900,KGS
 const currency = $('#currency');
 const region = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = {'Asia/Bangkok':'THB','Asia/Almaty':'KZT','Asia/Qyzylorda':'KZT','Asia/Aqtau':'KZT','Asia/Aqtobe':'KZT','Asia/Oral':'KZT','Asia/Atyrau':'KZT','Asia/Qostanay':'KZT','Europe/Moscow':'RUB','Asia/Yekaterinburg':'RUB','Asia/Novosibirsk':'RUB','Asia/Tashkent':'UZS','Asia/Bishkek':'KGS','Asia/Tbilisi':'GEL','Asia/Dubai':'AED','Asia/Shanghai':'CNY','Europe/London':'GBP'};
-currency.value = zones[region] || 'USD';
+if(currency)currency.value = zones[region] || 'USD';
 let manualCurrency = false;
 function quote(){
+  if(!currency)return;
   const code = currency.value;
   const amount = Math.round(99 * rates[code]).toLocaleString(lang);
   text('.estimate', code === 'USD' ? tr('Выберите валюту для пересчёта','Choose a currency for an estimate') :
     '≈ ' + amount + ' ' + code + tr(' · тестовый курс',' · demo rate'));
 }
-currency.onchange = () => { manualCurrency = true; quote(); };
+if(currency)currency.onchange = () => { manualCurrency = true; quote(); };
 const info = $('#info');
 function explain(title,body,apply = true){
   text('#infoTitle',title);
@@ -247,32 +257,49 @@ $('.privacy').onclick = () => explain(tr('Конфиденциальность',
   'В этой локальной версии форма и чат работают только в памяти страницы. Данные не передаются на сервер. При закрытии формы поля очищаются. Перезагрузка страницы очищает историю чата. Для проверки используйте вымышленные данные.',
   'This local demo keeps the form and chat in page memory only. No data is sent to a server. Closing the form clears its fields. Reloading clears chat history. Please use fictional data.'),false);
 // Внести только подтверждённые адреса и корпоративные номера.
-const destinations = {whatsapp:'',telegram:'',max:'',email:'',kz:'',th:'',ru:''};
-const channels = () => ({whatsapp:'WhatsApp Business',telegram:'Telegram',max:'MAX',email:tr('Электронная почта','Email'),phone:tr('Телефон','Phone')});
+// Телефоны — в международном формате: '+7 700 000 00 00'. Мессенджеры — полная ссылка. Почта — адрес.
+const destinations = {ru:'',th:'',kz:'',whatsapp:'',telegram:'',max:'',email:''};
+const channels = () => ({whatsapp:'WhatsApp',telegram:'Telegram',max:'MAX',email:tr('Электронная почта','Email'),phone:tr('Телефон','Phone')});
+// Три ряда: телефоны (Россия, Таиланд, Казахстан), мессенджеры, почта и сайт.
 function contacts(){
   const box = $('#contactRows');
+  if(!box)return;
   box.replaceChildren();
-  const types = {...channels(),kz:tr('Казахстан','Kazakhstan')+'  +7',th:tr('Таиланд','Thailand')+'  +66',ru:tr('Россия','Russia')+'  +7'};
-  delete types.phone;
-  for(const [key,title] of Object.entries(types)){
-    const url = destinations[key];
-    const el = document.createElement(url?'a':'button');
-    if(url) { el.href = url; el.target='_blank'; el.rel='noopener noreferrer'; }
-    else el.onclick = () => explain(title, tr('Этот канал ещё не подключён. Вы можете проверить, как работает онлайн-заявка.','This channel is not connected yet. You can try the application form.'));
-    const icon = ['kz','th','ru'].includes(key) ? node('i','') : $(key === 'email' ? '.mail' : key === 'telegram' ? '.send' : '.chat').cloneNode(true);
-    if(icon.tagName === 'I') icon.className = 'flag ' + key;
-    el.append(icon,node('span',title),$('.next').cloneNode(true));
+  const names = channels();
+  const row = label => {
+    const el = document.createElement('div');
+    el.className = 'contactRow';
+    el.setAttribute('role','group');
+    el.setAttribute('aria-label',label);
     box.append(el);
+    return el;
+  };
+  const card = (parent,icon,title,note,url,action) => {
+    const el = document.createElement(url?'a':'button');
+    if(url){ el.href = url; if(/^https?:/.test(url)){ el.target='_blank'; el.rel='noopener noreferrer'; } }
+    else el.onclick = action || (() => explain(title, tr('Этот канал ещё не подключён. Оставьте онлайн-заявку — менеджер свяжется с вами.','This channel is not connected yet. Leave an online application and a manager will contact you.')));
+    const label = document.createElement('span');
+    label.className = 'contactText';
+    label.append(node('strong',title));
+    if(note) label.append(node('small',note));
+    el.append(icon,label,$('.next').cloneNode(true));
+    parent.append(el);
+  };
+  const flag = key => { const i = node('i',''); i.className = 'flag '+key; return i; };
+  const glyph = name => $('.icon.'+name).cloneNode(true);
+  const phones = row(tr('Телефоны','Phone numbers'));
+  for(const [key,title,code] of [['ru',tr('Россия','Russia'),'+7'],['th',tr('Таиланд','Thailand'),'+66'],['kz',tr('Казахстан','Kazakhstan'),'+7']]){
+    const number = destinations[key];
+    card(phones,flag(key),title,number || code,number && 'tel:'+number.replace(/[^+\d]/g,''));
   }
-  const assist = node('button',tr('Чат на сайте','Website chat'));
-  assist.prepend($('.head').cloneNode(true));
-  assist.append($('.next').cloneNode(true));
-  assist.onclick = () => chatToggle(true);
-  box.append(assist);
-  const online = node('button',tr('Онлайн-заявка','Online application'));
-  online.prepend($('.arrow').cloneNode(true));
-  online.onclick = apply;
-  box.append(online);
+  const social = row(tr('Мессенджеры','Messengers'));
+  card(social,glyph('chat'),names.whatsapp,'',destinations.whatsapp);
+  card(social,glyph('send'),names.telegram,'',destinations.telegram);
+  card(social,glyph('chat'),names.max,'',destinations.max);
+  const site = row(tr('Почта и сайт','Email and website'));
+  card(site,glyph('mail'),names.email,destinations.email,destinations.email && 'mailto:'+destinations.email);
+  card(site,glyph('head'),tr('Чат на сайте','Website chat'),'','',() => chatToggle(true));
+  card(site,glyph('form'),tr('Онлайн-заявка','Online application'),'','',apply);
 }
 const dialog = $('#application');
 const form = $('#order');
@@ -337,7 +364,7 @@ form.onsubmit = e => {
     validateContact();
     if(!form.reportValidity())return;
   }
-  if(step === 0 && !manualCurrency) {
+  if(step === 0 && currency && !manualCurrency) {
     const code = {KZ:'KZT',TH:'THB',RU:'RUB'}[fields.location.value];
     if(code) {currency.value = code;quote();}
   }
@@ -362,13 +389,13 @@ function bubble(message, mine=false){
 function answer(q){
   bubble(q,true);
   let reply;
-  if(/цен|стои|сколько стоит|оплат|price|cost|pay|how much/i.test(q)) reply=tr('Один перевод стоит $99. В разделе «Стоимость» можно выбрать валюту и посмотреть примерную сумму.','One translation costs $99. Choose your currency under Pricing for an estimate.');
-  else if(/полиц|idp|мву|полици|police|permit/i.test(q)) reply=$('.questions details:nth-child(2) p').textContent;
-  else if(/документ|нужн|document|need/i.test(q)) reply=$('.questions details:nth-child(4) p').textContent;
-  else if(/язык|книжк|формат|language|format/i.test(q)) reply=$('.hero p').textContent;
-  else if(/срок|врем|долго|time|long/i.test(q)) reply=$('.questions details:last-child p').textContent;
-  else if(/связ|менедж|оператор|manager|support|agent/i.test(q)) reply=tr('В демоверсии менеджер не подключён. В заявке можно выбрать предпочтительный способ связи.','Live support is not connected in this demo. You can select a contact method in the application.');
-  else reply=tr('Я могу подсказать стоимость, формат книжки и список документов. Для других вопросов выберите «Менеджер».','I can explain prices, the booklet format and the documents you need. For anything else choose Manager.');
+  if(/цен|стои|сколько|оплат|price|cost|pay|how much/i.test(q)) reply=tr('Перевод стоит $99 за одного водителя, в эту сумму входит печатная книжка. Доставка рассчитывается отдельно. Оплатить можно при оформлении заявки или после разговора с менеджером.','The translation costs $99 per driver, printed booklet included. Delivery is quoted separately. You can pay when you apply or after speaking to a manager.');
+  else if(/полиц|idp|мву|удостовер|police|permit/i.test(q)) reply=tr('IDP от SEA — это перевод национальных прав на международные языки. Он используется только вместе с оригиналом и не заменяет государственное международное водительское удостоверение (МВУ).','The SEA IDP is a translation of your national licence into international languages. It is used only with the original and does not replace a government-issued International Driving Permit.');
+  else if(/срок|врем|долго|когда|достав|получ|time|long|when|deliver/i.test(q)) reply=tr('Изготовление и получение за 1 день. Условия и стоимость доставки уточняйте у менеджера.','Made and received within 1 day. Ask your manager about delivery terms and charges.');
+  else if(/документ|нужн|копи|document|need|copy/i.test(q)) reply=tr('Для заявки достаточно страны выдачи прав и контакта. Копию прав менеджер попросит позже. Не отправляйте её в этот чат.','To apply, give the country that issued your licence and a contact. Your manager will ask for a copy of the licence later. Please do not post it in this chat.');
+  else if(/язык|книжк|формат|language|booklet|format/i.test(q)) reply=tr('Книжка формата A6 содержит сведения из ваших прав на международных языках: данные водителя и категории транспорта.','The A6 booklet sets out your licence details in international languages: the driver’s details and vehicle categories.');
+  else if(/связ|менедж|оператор|manager|support|agent/i.test(q)) reply=tr('В демоверсии менеджер не подключён. В заявке можно выбрать удобный способ связи.','Live support is not connected in this demo. You can choose a contact method in the application.');
+  else reply=tr('Я могу подсказать стоимость, срок, формат книжки и что нужно для заявки. По другим вопросам выберите «Менеджер».','I can explain the price, timing, booklet format and what you need to apply. For anything else choose Manager.');
   bubble(reply);
 }
 $('#ask').onsubmit = e=>{
@@ -382,7 +409,7 @@ function initChat(){
   bubble(tr('Здравствуйте! Я помощник SEA. Это демочат. Чем могу помочь?','Hello! I’m the SEA assistant. This is a demo chat. How can I help?'));
   $('#ask input').placeholder=tr('Ваш вопрос','Your question');
   $('#choices').replaceChildren();
-  tr(['Стоимость','Документы','Менеджер','Оформить перевод'],['Cost','Documents','Manager','Apply']).forEach((item,i)=>{
+  tr(['Стоимость','Срок','Менеджер','Оформить перевод'],['Price','Timing','Manager','Apply']).forEach((item,i)=>{
     const b=node('button',item);
     b.onclick=i===3 ? apply : ()=>answer(item);
     $('#choices').append(b);
@@ -391,7 +418,7 @@ function initChat(){
 function translate(value){
   lang=value;
   document.documentElement.lang=value;
-  document.title='SEA — '+tr('Перевод водительских прав для Таиланда','Driving licence translation for Thailand');
+  try{localStorage.setItem('sea-lang',value)}catch{}
   translations.forEach(([el,ru])=>el.textContent=tr(ru,el.dataset.en));
   text('#langCode',value.toUpperCase());
   nav.setAttribute('aria-label',tr('Разделы сайта','Main navigation'));
@@ -407,7 +434,7 @@ function translate(value){
   finishMotion(); showSlide(); schedule(); quote(); contacts(); initChat();
 }
 all('#langs button').forEach(b=>b.onclick=()=>translate(b.lang));
-translate('ru');
+translate(savedLang==='en' ? 'en' : 'ru');
 all('[data-read]').forEach(button=>button.onclick=()=>{
   const story=all('.article')[+button.dataset.read];
   story.showModal();
