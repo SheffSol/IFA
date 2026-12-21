@@ -1,0 +1,13 @@
+.vercel/
+node_modules/
+tmp/
+versions/
+*.log
+push-preview.bat
+preview.cjs
+build-logos.cjs
+logos/
+logos.html
+gallery.css
+gallery.js
+inter.css

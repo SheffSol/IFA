@@ -1,4 +1,4 @@
-// Local 2D canvas renderer. Coordinates refer to the original photographs.
+// Local 2D canvas renderer. Page textures come from the first two PDF sheets.
 (() => {
   const stage = $('#document'), screen = $('#volume'), box = $('.showcase');
   const clamp = n=>Math.min(1,Math.max(0,n));
@@ -11,7 +11,7 @@
     const img = new Image();
     img.onload=()=>resolve(img);
     img.onerror=reject;
-    img.src='assets/'+name+'.jpeg';
+    img.src='assets/'+name+'.png';
   });
 
   const intro=$('.bookCopy'), key=$('.bookKey'), map=$('.bookMap');
@@ -51,14 +51,14 @@
     const spacing=Math.max(.108,(2*r+5)/(half*1.41));
     const sixth=.052+spacing;
     const routes=[
-      [[-side,.122],[.038,.122]],
-      [[-side,.386],[.046,.386]],
-      [[-side,.85],[.025,.85]],
-      [[.52,-up],[.52,.257],[.568,.257]],
-      [[1+side,.052],[.632,.052]],
-      [[1+side,sixth],[1.014,sixth],[1.014,.118],[.746,.118]],
-      [[1+side,Math.max(.344,sixth+spacing)],[.956,Math.max(.344,sixth+spacing)]],
-      [[1+side,.565],[.879,.565]]
+      [[-side,.17],[.035,.17]],
+      [[-side,.385],[.035,.385]],
+      [[-side,.745],[.035,.745]],
+      [[.525,-up],[.525,.278],[.566,.278]],
+      [[1+side,.064],[.738,.064]],
+      [[1+side,Math.max(.178,.064+spacing)],[1.014,Math.max(.178,.064+spacing)],[1.014,.149],[.86,.149]],
+      [[1+side,Math.max(.39,.064+2*spacing)],[.95,.39]],
+      [[1+side,Math.max(.632,.064+3*spacing)],[.897,.632]]
     ];
     routes.forEach((route,i)=>{
       const {halo,line,badge,disk,number}=pins[i];
@@ -202,7 +202,7 @@
       ctx.save();
       outline(points);
       if(moving && edge.x<0 && !flat){ctx.globalAlpha=smooth(-edge.x/width);castShadow(edge.x);ctx.globalAlpha=1}
-      ctx.fillStyle='#dfd3b9';
+      ctx.fillStyle='#faf9f6';
       ctx.fill();
       ctx.shadowColor='transparent';
       // The projected normal chooses a face per strip. Both sides can be
@@ -265,7 +265,7 @@
       }
       ctx.restore();
       if(moving){
-        ctx.strokeStyle='rgba(255,240,208,.84)';
+        ctx.strokeStyle='rgba(244,243,239,.84)';
         ctx.lineWidth=Math.max(.5,width*.003)*lift+.2;
         ctx.beginPath();ctx.moveTo(edge.x,edge.top);ctx.lineTo(edge.x,-edge.top);ctx.stroke();
       }
@@ -274,7 +274,7 @@
     ctx.save();
     castShadow(width);
     for(let layer=6;layer>0;layer--){
-      ctx.fillStyle=layer%2?'#eee4d2':'#bcae99';
+      ctx.fillStyle=layer%2?'#f5f4f0':'#c8c5bd';
       ctx.fillRect(0,-height/2+layer*width*.0027,width*(1+layer*.0022),height);
       ctx.shadowColor='transparent';
     }
@@ -349,11 +349,9 @@
   const observeSize=new ResizeObserver(update);
   observeSize.observe(box);
   observeSize.observe(screen);
-  Promise.all([source('cover'),source('spread')]).then(([cover,spread])=>{
-    pages.push(texture(cover,[67,136],[768,116],[827,1168],[46,1185]),
-               texture(spread,[110,96],[634,136],[642,852],[91,869]),
-               texture(spread,[636,136],[1160,112],[1245,889],[643,852]));
+  Promise.all([source('amtc-cover'),source('amtc-inside-left'),source('amtc-inside-right')]).then(textures=>{
+    pages.push(...textures);
     lastPosition=-1;
     update();
-  }).catch(()=>{screen.replaceWith(Object.assign(new Image(),{src:'assets/spread.jpeg',alt:'Книжка A6 / A6 booklet'}))});
+  }).catch(()=>{screen.replaceWith(Object.assign(new Image(),{src:'assets/amtc-inside-right.png',alt:'Книжка A6 / A6 booklet'}))});
 })();

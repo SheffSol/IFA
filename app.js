@@ -1,13 +1,6 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
-// Preview a candidate only in the tab opened from the local design gallery.
-const previewLogo = new URLSearchParams(location.search).get('logo');
-if (/^(0[1-9]|10)$/.test(previewLogo)) {
-  $('header .brand img').src='logos/sea-'+previewLogo+'.svg';
-  $('footer .brand img').src='logos/sea-'+previewLogo+'.svg';
-  $('link[rel=icon]').href='logos/sea-'+previewLogo+'-mark.svg';
-}
 let lang = 'ru';
 let savedLang;
 try{savedLang=localStorage.getItem('sea-lang')}catch{}
@@ -232,19 +225,22 @@ document.addEventListener('keydown', e => {
     else if(!$('#chat').hidden)chatToggle(false);
   }
 });
-// Примерные курсы для проверки интерфейса. До запуска заменить серверными котировками.
-const rates = {USD:1,THB:34,KZT:510,RUB:90,EUR:.92,GBP:.79,CNY:7.2,UZS:12900,KGS:87,GEL:2.7,AED:3.67,INR:86};
+// Reference snapshot, 2026-12-21. Source: https://open.er-api.com/v6/latest/USD
+// Local file mode has no network requests. Refresh this snapshot before publication.
+const rates = {USD:1,THB:34.239261,KZT:464.311836,RUB:82.998295,EUR:.936057,GBP:.782327,CNY:6.708389,UZS:12324.038861,KGS:87.47738,GEL:2.589403,AED:3.6725,INR:92.585127};
 const currency = $('#currency');
-const region = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const zones = {'Asia/Bangkok':'THB','Asia/Almaty':'KZT','Asia/Qyzylorda':'KZT','Asia/Aqtau':'KZT','Asia/Aqtobe':'KZT','Asia/Oral':'KZT','Asia/Atyrau':'KZT','Asia/Qostanay':'KZT','Europe/Moscow':'RUB','Asia/Yekaterinburg':'RUB','Asia/Novosibirsk':'RUB','Asia/Tashkent':'UZS','Asia/Bishkek':'KGS','Asia/Tbilisi':'GEL','Asia/Dubai':'AED','Asia/Shanghai':'CNY','Europe/London':'GBP'};
-if(currency)currency.value = zones[region] || 'USD';
+if(currency)currency.value = 'USD';
 let manualCurrency = false;
 function quote(){
   if(!currency)return;
   const code = currency.value;
-  const amount = Math.round(99 * rates[code]).toLocaleString(lang);
-  text('.estimate', code === 'USD' ? tr('Выберите валюту для пересчёта','Choose a currency for an estimate') :
-    '≈ ' + amount + ' ' + code + tr(' · тестовый курс',' · demo rate'));
+  const amount = new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format(Math.round(99 * rates[code]));
+  const symbols = {THB:'฿',KZT:'₸',RUB:'₽',EUR:'€',GBP:'£',CNY:'¥',INR:'₹'};
+  const value = code === 'USD' ? '$99' : '≈ ' + amount + '\u00a0' + (symbols[code] || code);
+  text('#priceAmount',value);
+  $('#priceAmount').dataset.currency = code;
+  $('#priceAmount').dataset.length = value.length>13?'long':value.length>10?'medium':'short';
+  $('#priceAmount').setAttribute('aria-label',code === 'USD' ? tr('99 долларов США','99 US dollars') : tr('Приблизительно ','Approximately ') + amount + ' ' + code);
 }
 if(currency)currency.onchange = () => { manualCurrency = true; quote(); };
 const info = $('#info');
@@ -266,6 +262,7 @@ function contacts(){
   const box = $('#contactRows');
   if(!box)return;
   box.replaceChildren();
+  if(box.dataset.layout==='directory'){contactDirectory(box);return;}
   const names = channels();
   const row = label => {
     const el = document.createElement('div');
@@ -301,6 +298,59 @@ function contacts(){
   card(site,glyph('mail'),names.email,destinations.email,destinations.email && 'mailto:'+destinations.email);
   card(site,glyph('head'),tr('Чат на сайте','Website chat'),'','',() => chatToggle(true));
   card(site,glyph('form'),tr('Онлайн-заявка','Online application'),'','',apply);
+}
+// Full directory is scoped to contacts.html; the compact homepage rows stay intact.
+function contactDirectory(box){
+  const make=(tag,className,value)=>{
+    const el=node(tag,value||'');el.className=className;return el;
+  };
+  const icon=name=>{
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'directoryIcon'}))svg.setAttribute(key,value);
+    const paths={
+      whatsapp:['M20.5 11.5a8.5 8.5 0 0 1-12.8 7.3L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z','M8 7.5c-.8 2.5 2.8 6.5 5.7 7.2 1.1.2 2-.4 2.3-1.4l-2.5-1.2-1 1c-1.3-.6-2.5-1.8-3-3.1l.9-.9L9.2 7.4Z'],
+      telegram:['m3 10 18-7-4 18-5.5-7.5L3 10Z','m11.5 13.5 5-6','m11.5 13.5-.5 5 3-3'],
+      max:['M20.5 11a8.5 8.5 0 1 0-15 5.5L4.5 21l5-2A8.5 8.5 0 0 0 20.5 11Z','M8 14V8l4 4 4-4v6'],
+      email:['M3 5h18v14H3Z','m3 6 9 7 9-7'],
+      chat:['M21 11.5a9 9 0 0 1-13.4 7.8L3 21l1.3-5A9 9 0 1 1 21 11.5Z','M8 11h.01M12 11h.01M16 11h.01'],
+      form:['M14 3H5v18h14V8l-5-5Z','M14 3v5h5M8 12h8M8 16h5'],
+      arrow:['M4 12h16m-6-6 6 6-6 6']
+    };
+    for(const d of paths[name]){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);svg.append(p);}
+    return svg;
+  };
+  const group=(index,title,description)=>{
+    const section=make('section','directoryGroup');
+    const intro=make('div','directoryIntro');
+    intro.append(make('span','directoryIndex',index),make('h2','',title),make('p','',description));
+    const grid=make('div','directoryGrid');section.append(intro,grid);box.append(section);return grid;
+  };
+  const card=(parent,{title,detail,meta,mark,url,action,pending,actionLabel})=>{
+    const el=make(url?'a':action?'button':'article','directoryCard'+(pending?' isPending':''));
+    if(url){el.href=url;if(/^https:/.test(url)){el.target='_blank';el.rel='noopener noreferrer';}}
+    if(action){el.type='button';el.onclick=action;}
+    const top=make('div','directoryCardTop');top.append(mark,make('h3','',title));
+    const content=make('div','directoryCardBody');
+    if(detail)content.append(make('span','directoryValue',detail));
+    if(meta)content.append(make('p','directoryMeta',meta));
+    el.append(top,content);
+    if(pending)el.append(make('span','directoryStatus',tr('Контакт уточняется','Details to follow')));
+    else {const foot=make('span','directoryAction',actionLabel);foot.append(icon('arrow'));el.append(foot);}
+    parent.append(el);
+  };
+  const phones=group('01',tr('Телефоны по странам','Phone numbers by country'),tr('Выберите страну для вопросов об оформлении и получении документа.','Choose a country for questions about processing and delivery.'));
+  for(const [key,code,dial,title] of [['ru','RU','+7',tr('Россия','Russia')],['th','TH','+66',tr('Таиланд','Thailand')],['kz','KZ','+7',tr('Казахстан','Kazakhstan')]]){
+    const number=destinations[key];
+    card(phones,{title,detail:number||tr('Номер будет добавлен','Number to follow'),meta:tr('Международный код ','Country calling code ')+dial,mark:make('span','countryTag',code),url:number&&'tel:'+number.replace(/[^+\d]/g,''),pending:!number,actionLabel:tr('Позвонить','Call')});
+  }
+  const social=group('02',tr('Мессенджеры','Messengers'),tr('Переписка с менеджером удобным для вас способом.','Choose your preferred messenger to contact a manager.'));
+  for(const [key,title,description] of [['whatsapp','WhatsApp Business',tr('Вопросы об услуге и оформлении','Service and application enquiries')],['telegram','Telegram',tr('Консультация по вашему обращению','Help with your enquiry')],['max','MAX',tr('Канал связи для клиентов из России','A contact channel for clients in Russia')]]){
+    card(social,{title,detail:'',meta:description,mark:icon(key),url:destinations[key],pending:!destinations[key],actionLabel:tr('Написать','Message us')});
+  }
+  const online=group('03',tr('Почта и онлайн','Email and online'),tr('Общие вопросы, заявка на перевод и информация на сайте.','General enquiries, translation applications and website assistance.'));
+  card(online,{title:tr('Электронная почта','Email'),detail:destinations.email||tr('Адрес будет добавлен','Address to follow'),meta:tr('Для письменных обращений','For written enquiries'),mark:icon('email'),url:destinations.email&&'mailto:'+destinations.email,pending:!destinations.email,actionLabel:tr('Написать письмо','Send an email')});
+  card(online,{title:tr('Чат на сайте','Website chat'),meta:tr('Информация о сроках, стоимости и порядке оформления.','Information about timing, pricing and the application process.'),mark:icon('chat'),action:()=>chatToggle(true),actionLabel:tr('Открыть чат','Open chat')});
+  card(online,{title:tr('Онлайн-заявка','Online application'),meta:tr('Укажите данные о поездке и удобный способ связи.','Enter your trip details and preferred contact method.'),mark:icon('form'),action:apply,actionLabel:tr('Заполнить заявку','Start application')});
 }
 const dialog = $('#application');
 const form = $('#order');
@@ -391,9 +441,9 @@ function answer(q){
   bubble(q,true);
   let reply;
   if(/цен|стои|сколько|оплат|price|cost|pay|how much/i.test(q)) reply=tr('Перевод стоит $99 за одного водителя, в эту сумму входит печатная книжка. Доставка рассчитывается отдельно. Оплатить можно при оформлении заявки или после разговора с менеджером.','The translation costs $99 per driver, printed booklet included. Delivery is quoted separately. You can pay when you apply or after speaking to a manager.');
-  else if(/полиц|idp|мву|удостовер|police|permit/i.test(q)) reply=tr('IDP от SEA — это перевод национальных прав на международные языки. Он используется только вместе с оригиналом и не заменяет государственное международное водительское удостоверение (МВУ).','The SEA IDP is a translation of your national licence into international languages. It is used only with the original and does not replace a government-issued International Driving Permit.');
-  else if(/срок|врем|долго|когда|достав|получ|time|long|when|deliver/i.test(q)) reply=tr('Изготовление и получение за 1 день. Условия и стоимость доставки уточняйте у менеджера.','Made and received within 1 day. Ask your manager about delivery terms and charges.');
-  else if(/документ|нужн|копи|document|need|copy/i.test(q)) reply=tr('Для заявки достаточно страны выдачи прав и контакта. Копию прав менеджер попросит позже. Не отправляйте её в этот чат.','To apply, give the country that issued your licence and a contact. Your manager will ask for a copy of the licence later. Please do not post it in this chat.');
+  else if(/полиц|idp|мву|удостовер|police|permit/i.test(q)) reply=tr('IDP от Asia Motor Touring Club — перевод национальных водительских прав на международные языки. Он используется вместе с оригиналом и содержит категории из ваших прав. Требования к управлению выбранным транспортом уточняйте до поездки.','The Asia Motor Touring Club IDP translates your national driving licence into international languages. Use it with the original. It contains the categories on your licence. Check the applicable driving requirements before travelling.');
+  else if(/срок|врем|долго|когда|достав|получ|time|long|when|deliver/i.test(q)) reply=tr('Изготовление и получение в течение 1–2 дней в зависимости от страны и города. Уточняйте информацию у менеджера.','Preparation and receipt within 1–2 days depending on your country and city. Confirm the details with your manager.');
+  else if(/документ|нужн|копи|document|need|copy/i.test(q)) reply=tr('Для заявки на перевод подготовьте копии национального водительского удостоверения и паспорта. Свяжитесь с нами или оформите заявку онлайн, и сотрудники свяжутся с вами.','Prepare copies of your national driving licence and passport. Contact us or apply online, and our team will get in touch.');
   else if(/язык|книжк|формат|language|booklet|format/i.test(q)) reply=tr('Книжка формата A6 содержит сведения из ваших прав на международных языках: данные водителя и категории транспорта.','The A6 booklet sets out your licence details in international languages: the driver’s details and vehicle categories.');
   else if(/связ|менедж|оператор|manager|support|agent/i.test(q)) reply=tr('В демоверсии менеджер не подключён. В заявке можно выбрать удобный способ связи.','Live support is not connected in this demo. You can choose a contact method in the application.');
   else reply=tr('Я могу подсказать стоимость, срок, формат книжки и что нужно для заявки. По другим вопросам выберите «Менеджер».','I can explain the price, timing, booklet format and what you need to apply. For anything else choose Manager.');
@@ -407,7 +457,7 @@ $('#ask').onsubmit = e=>{
 };
 function initChat(){
   $('#history').replaceChildren();
-  bubble(tr('Здравствуйте! Я помощник SEA. Это демочат. Чем могу помочь?','Hello! I’m the SEA assistant. This is a demo chat. How can I help?'));
+  bubble(tr('Здравствуйте! Я помощник Asia Motor Touring Club. Это демочат. Чем могу помочь?','Hello! I’m the Asia Motor Touring Club assistant. This is a demo chat. How can I help?'));
   $('#ask input').placeholder=tr('Ваш вопрос','Your question');
   $('#choices').replaceChildren();
   tr(['Стоимость','Срок','Менеджер','Оформить перевод'],['Price','Timing','Manager','Apply']).forEach((item,i)=>{
@@ -421,6 +471,15 @@ function translate(value){
   document.documentElement.lang=value;
   try{localStorage.setItem('sea-lang',value)}catch{}
   translations.forEach(([el,ru])=>el.textContent=tr(ru,el.dataset.en));
+  const description=$('meta[name="description"][data-description-en]');
+  if(description){
+    description.dataset.descriptionRu ||= description.content;
+    description.content=tr(description.dataset.descriptionRu,description.dataset.descriptionEn);
+  }
+  all('[data-alt-en]').forEach(el=>{
+    el.dataset.altRu ||= el.alt;
+    el.alt=tr(el.dataset.altRu,el.dataset.altEn);
+  });
   text('#langCode',value.toUpperCase());
   nav.setAttribute('aria-label',tr('Разделы сайта','Main navigation'));
   burger.setAttribute('aria-label',tr('Меню','Menu'));
