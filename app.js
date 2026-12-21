@@ -441,7 +441,7 @@ function answer(q){
   bubble(q,true);
   let reply;
   if(/цен|стои|сколько|оплат|price|cost|pay|how much/i.test(q)) reply=tr('Перевод стоит $99 за одного водителя, в эту сумму входит печатная книжка. Доставка рассчитывается отдельно. Оплатить можно при оформлении заявки или после разговора с менеджером.','The translation costs $99 per driver, printed booklet included. Delivery is quoted separately. You can pay when you apply or after speaking to a manager.');
-  else if(/полиц|idp|мву|удостовер|police|permit/i.test(q)) reply=tr('IDP от Asia Motor Touring Club — перевод национальных водительских прав на международные языки. Он используется вместе с оригиналом и содержит категории из ваших прав. Требования к управлению выбранным транспортом уточняйте до поездки.','The Asia Motor Touring Club IDP translates your national driving licence into international languages. Use it with the original. It contains the categories on your licence. Check the applicable driving requirements before travelling.');
+  else if(/полиц|idp|мву|удостовер|police|permit/i.test(q)) reply=tr('МВУ от Asia Motor Touring Club — перевод национальных водительских прав на международные языки. Он используется вместе с оригиналом и содержит категории из ваших прав. Требования к управлению выбранным транспортом уточняйте до поездки.','The Asia Motor Touring Club International Driving Permit (IDP) translates your national driving licence into international languages. Use it with the original. It contains the categories on your licence. Check the applicable driving requirements before travelling.');
   else if(/срок|врем|долго|когда|достав|получ|time|long|when|deliver/i.test(q)) reply=tr('Изготовление и получение в течение 1–2 дней в зависимости от страны и города. Уточняйте информацию у менеджера.','Preparation and receipt within 1–2 days depending on your country and city. Confirm the details with your manager.');
   else if(/документ|нужн|копи|document|need|copy/i.test(q)) reply=tr('Для заявки на перевод подготовьте копии национального водительского удостоверения и паспорта. Свяжитесь с нами или оформите заявку онлайн, и сотрудники свяжутся с вами.','Prepare copies of your national driving licence and passport. Contact us or apply online, and our team will get in touch.');
   else if(/язык|книжк|формат|language|booklet|format/i.test(q)) reply=tr('Книжка формата A6 содержит сведения из ваших прав на международных языках: данные водителя и категории транспорта.','The A6 booklet sets out your licence details in international languages: the driver’s details and vehicle categories.');
@@ -460,7 +460,7 @@ function initChat(){
   bubble(tr('Здравствуйте! Я помощник Asia Motor Touring Club. Это демочат. Чем могу помочь?','Hello! I’m the Asia Motor Touring Club assistant. This is a demo chat. How can I help?'));
   $('#ask input').placeholder=tr('Ваш вопрос','Your question');
   $('#choices').replaceChildren();
-  tr(['Стоимость','Срок','Менеджер','Оформить перевод'],['Price','Timing','Manager','Apply']).forEach((item,i)=>{
+  tr(['Стоимость','Срок','Менеджер','Оформить МВУ'],['Price','Timing','Manager','Apply for IDP']).forEach((item,i)=>{
     const b=node('button',item);
     b.onclick=i===3 ? apply : ()=>answer(item);
     $('#choices').append(b);

@@ -11,3 +11,5 @@ The public site includes index.html, about.html, contacts.html, style.css, app.j
 The document opens with scrolling. Further scrolling reveals all eight field annotations together. Reduced motion follows the visitor's system preference.
 
 Vercel project uses the dedicated codex/sea-website branch of SheffSol/IFA. Main is unchanged.
+
+Review deployment: the owner approved hosting the current copy at the existing Vercel URL for discussion with colleagues and relevant authorities, without extra labels on the pages. It is a non-commercial presentation. The URL is technically public; X-Robots-Tag requests no indexing, following or archiving by search engines. No legal recognition of the proposed document has been verified. The Russian UI uses МВУ; English uses IDP, expanded as International Driving Permit at key first mentions.
